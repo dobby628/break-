@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BREAKOUT — 벽돌깨기</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0a0f;
+  --surface: #12121a;
+  --surface2: #1c1c28;
+  --border: rgba(255,255,255,0.08);
+  --accent: #00d4ff;
+  --accent2: #7c3aed;
+  --accent3: #f59e0b;
+  --danger: #ef4444;
+  --success: #22c55e;
+  --text: #f0f0ff;
+  --muted: rgba(240,240,255,0.45);
+  --glow: 0 0 20px rgba(0,212,255,0.3);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); }
+body { font-family: 'Noto Sans KR', sans-serif; color: var(--text); display: flex; align-items: center; justify-content: center; }
+
+#bg-stars { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+#root { position: relative; z-index: 1; width: 520px; max-width: 100vw; }
+
+.screen { display: none; flex-direction: column; align-items: center; }
+.screen.active { display: flex; }
+
+/* ── MAIN ── */
+#main-screen { padding: 32px 20px; gap: 20px; }
+.logo { text-align: center; }
+.logo h1 {
+  font-family: 'Orbitron', monospace;
+  font-size: 52px; font-weight: 900;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  letter-spacing: 6px; line-height: 1;
+  text-shadow: none;
+  filter: drop-shadow(0 0 30px rgba(0,212,255,0.4));
+}
+.logo p { font-size: 12px; letter-spacing: 4px; color: var(--muted); margin-top: 6px; text-transform: uppercase; }
+
+.stats-row { display: flex; gap: 10px; width: 100%; }
+.stat-box {
+  flex: 1; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; padding: 12px; text-align: center;
+  transition: border-color 0.2s;
+}
+.stat-box:hover { border-color: rgba(0,212,255,0.3); }
+.stat-box .val { font-family: 'Orbitron', monospace; font-size: 20px; font-weight: 700; color: var(--accent); }
+.stat-box .lbl { font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+.section-label { width: 100%; font-size: 11px; letter-spacing: 3px; color: var(--muted); text-transform: uppercase; }
+
+.diff-row { display: flex; gap: 8px; width: 100%; }
+.diff-btn {
+  flex: 1; padding: 10px 6px; border-radius: 8px; cursor: pointer; font-size: 12px;
+  border: 1px solid var(--border); background: var(--surface);
+  color: var(--muted); font-family: 'Noto Sans KR', sans-serif;
+  transition: all 0.2s; text-align: center;
+}
+.diff-btn:hover { border-color: rgba(0,212,255,0.4); color: var(--text); }
+.diff-btn.sel {
+  border-color: var(--accent); color: var(--accent);
+  background: rgba(0,212,255,0.08);
+  box-shadow: 0 0 12px rgba(0,212,255,0.2);
+}
+.diff-icon { font-size: 18px; display: block; margin-bottom: 4px; }
+
+.menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+.menu-btn {
+  padding: 16px 12px; border-radius: 10px; cursor: pointer;
+  font-family: 'Noto Sans KR', sans-serif; font-size: 14px; font-weight: 500;
+  transition: all 0.2s; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text);
+}
+.menu-btn .btn-icon { font-size: 22px; }
+.menu-btn:hover { background: var(--surface2); transform: translateY(-1px); }
+.menu-btn.primary { border-color: rgba(0,212,255,0.5); background: rgba(0,212,255,0.06); color: var(--accent); }
+.menu-btn.primary:hover { background: rgba(0,212,255,0.12); box-shadow: var(--glow); }
+.menu-btn.danger { border-color: rgba(239,68,68,0.5); background: rgba(239,68,68,0.06); color: #f87171; }
+.menu-btn.danger:hover { background: rgba(239,68,68,0.12); box-shadow: 0 0 20px rgba(239,68,68,0.25); }
+
+/* ── UPGRADE ── */
+#upgrade-screen { padding: 24px 20px; gap: 16px; min-height: 100vh; overflow-y: auto; }
+.upg-header { display: flex; justify-content: space-between; align-items: center; width: 100%; }
+.upg-title { font-family: 'Orbitron', monospace; font-size: 20px; font-weight: 700; color: var(--accent); letter-spacing: 2px; }
+.coins-disp {
+  display: flex; align-items: center; gap: 8px;
+  background: var(--surface); border: 1px solid rgba(245,158,11,0.4);
+  border-radius: 20px; padding: 6px 14px; font-size: 14px; font-weight: 500; color: var(--accent3);
+  font-family: 'Orbitron', monospace;
+}
+.upg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+.upg-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; padding: 14px; cursor: pointer;
+  transition: all 0.2s; position: relative; overflow: hidden;
+}
+.upg-card::before {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(135deg, transparent 60%, rgba(0,212,255,0.04));
+  pointer-events: none;
+}
+.upg-card:hover:not(.maxed) { border-color: rgba(0,212,255,0.4); transform: translateY(-1px); }
+.upg-card:hover:not(.maxed):not(.locked) { box-shadow: 0 4px 20px rgba(0,212,255,0.1); }
+.upg-card.maxed { opacity: 0.5; cursor: default; }
+.upg-card.locked { opacity: 0.7; cursor: not-allowed; }
+.upg-icon { font-size: 24px; margin-bottom: 6px; }
+.upg-name { font-size: 13px; font-weight: 700; margin-bottom: 4px; color: var(--text); }
+.upg-desc { font-size: 11px; color: var(--muted); line-height: 1.5; margin-bottom: 8px; }
+.upg-dots { display: flex; gap: 4px; margin-bottom: 8px; }
+.upg-dot { width: 10px; height: 4px; border-radius: 2px; background: var(--border); }
+.upg-dot.on { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+.upg-cost { font-size: 12px; font-weight: 500; color: var(--accent3); font-family: 'Orbitron', monospace; }
+.upg-cost.maxed-txt { color: var(--success); }
+.upg-cost.cant { color: var(--muted); }
+.back-btn {
+  align-self: flex-start; background: none; border: none; cursor: pointer;
+  color: var(--muted); font-size: 13px; font-family: 'Noto Sans KR', sans-serif;
+  display: flex; align-items: center; gap: 6px; padding: 4px 0;
+  transition: color 0.2s;
+}
+.back-btn:hover { color: var(--text); }
+
+/* ── GAME ── */
+#game-screen { padding: 0; gap: 0; }
+#hud {
+  display: flex; justify-content: space-between; align-items: center;
+  width: 480px; max-width: 100vw; padding: 10px 12px 8px;
+  font-family: 'Orbitron', monospace; font-size: 13px;
+}
+.hud-item { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.hud-label { font-size: 9px; letter-spacing: 2px; color: var(--muted); }
+.hud-val { font-size: 16px; font-weight: 700; color: var(--accent); }
+.hud-lives { display: flex; gap: 5px; }
+.life-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); box-shadow: 0 0 6px var(--danger); }
+.life-dot.empty { background: var(--surface2); box-shadow: none; }
+#canvas-wrap { position: relative; }
+#game-canvas { display: block; cursor: none; }
+
+/* Overlay */
+#overlay {
+  position: absolute; inset: 0;
+  display: none; flex-direction: column; align-items: center; justify-content: center;
+  background: rgba(10,10,15,0.88); gap: 14px; backdrop-filter: blur(4px);
+}
+.ov-title { font-family: 'Orbitron', monospace; font-size: 26px; font-weight: 900; letter-spacing: 3px; }
+.ov-title.win { color: var(--success); text-shadow: 0 0 30px rgba(34,197,94,0.5); }
+.ov-title.lose { color: var(--danger); text-shadow: 0 0 30px rgba(239,68,68,0.5); }
+.ov-score { font-family: 'Orbitron', monospace; font-size: 42px; font-weight: 900; color: var(--accent); }
+.ov-sub { font-size: 13px; color: var(--muted); }
+.ov-btns { display: flex; gap: 10px; margin-top: 4px; }
+.ov-btn {
+  padding: 10px 24px; border-radius: 8px; cursor: pointer;
+  font-family: 'Noto Sans KR', sans-serif; font-size: 14px; font-weight: 500;
+  border: 1px solid var(--accent); background: rgba(0,212,255,0.1); color: var(--accent);
+  transition: all 0.2s;
+}
+.ov-btn:hover { background: rgba(0,212,255,0.2); box-shadow: var(--glow); }
+.ov-btn.home { border-color: var(--border); background: var(--surface); color: var(--muted); }
+.ov-btn.home:hover { color: var(--text); }
+
+/* pause hint */
+#pause-hint {
+  position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
+  font-size: 10px; color: rgba(240,240,255,0.2); letter-spacing: 2px; pointer-events: none;
+  font-family: 'Orbitron', monospace;
+}
+
+/* mobile touch area */
+@media (max-width: 540px) {
+  #game-canvas { width: 100vw !important; }
+  #hud { width: 100vw; }
+}
+
+/* scanline effect */
+#game-canvas::after { content: ''; }
+.scanline-overlay {
+  position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.04) 2px, rgba(0,0,0,0.04) 4px);
+  z-index: 2;
+}
+</style>
+</head>
+<body>
+
+<canvas id="bg-stars"></canvas>
+
+<div id="root">
+  <!-- MAIN SCREEN -->
+  <div id="main-screen" class="screen active">
+    <div class="logo">
+      <h1>BREAKOUT</h1>
+      <p>벽돌을 모두 부숴라</p>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-box"><div class="val" id="best-score">0</div><div class="lbl">최고 점수</div></div>
+      <div class="stat-box"><div class="val" id="total-coins">0</div><div class="lbl">보유 코인 🪙</div></div>
+      <div class="stat-box"><div class="val" id="games-played">0</div><div class="lbl">게임 수</div></div>
+    </div>
+
+    <div class="section-label">난이도 선택</div>
+    <div class="diff-row">
+      <button class="diff-btn sel" data-diff="easy"><span class="diff-icon">😊</span>쉬움</button>
+      <button class="diff-btn" data-diff="normal"><span class="diff-icon">😐</span>보통</button>
+      <button class="diff-btn" data-diff="hard"><span class="diff-icon">😤</span>어려움</button>
+      <button class="diff-btn" data-diff="extreme"><span class="diff-icon">💀</span>극한</button>
+    </div>
+
+    <div class="menu-grid">
+      <button class="menu-btn primary" id="start-btn"><span class="btn-icon">🎮</span>게임 시작</button>
+      <button class="menu-btn danger" id="infinite-btn"><span class="btn-icon">♾️</span>무한 모드</button>
+      <button class="menu-btn" id="upgrade-btn"><span class="btn-icon">⚡</span>업그레이드</button>
+      <button class="menu-btn" id="howto-btn"><span class="btn-icon">❓</span>조작 방법</button>
+    </div>
+  </div>
+
+  <!-- UPGRADE SCREEN -->
+  <div id="upgrade-screen" class="screen">
+    <button class="back-btn" id="upg-back">← 메인으로</button>
+    <div class="upg-header">
+      <div class="upg-title">UPGRADE</div>
+      <div class="coins-disp">🪙 <span id="upg-coins">0</span></div>
+    </div>
+    <div class="upg-grid" id="upgrade-grid"></div>
+  </div>
+
+  <!-- GAME SCREEN -->
+  <div id="game-screen" class="screen">
+    <div id="hud">
+      <div class="hud-item">
+        <div class="hud-label">SCORE</div>
+        <div class="hud-val" id="score-disp">0</div>
+      </div>
+      <div class="hud-item">
+        <div class="hud-label">MODE</div>
+        <div class="hud-val" id="mode-disp" style="font-size:12px">NORMAL</div>
+      </div>
+      <div class="hud-item">
+        <div class="hud-label">LIVES</div>
+        <div class="hud-lives" id="lives-disp"></div>
+      </div>
+    </div>
+    <div id="canvas-wrap">
+      <canvas id="game-canvas" width="480" height="520"></canvas>
+      <div class="scanline-overlay"></div>
+      <div id="overlay">
+        <div class="ov-title" id="ov-title">GAME OVER</div>
+        <div class="ov-score" id="ov-score">0</div>
+        <div class="ov-sub" id="ov-sub"></div>
+        <div class="ov-btns">
+          <button class="ov-btn" id="ov-retry">다시 하기</button>
+          <button class="ov-btn home" id="ov-home">메인으로</button>
+        </div>
+      </div>
+      <div id="pause-hint">P — PAUSE</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── SAVE ──────────────────────────────────────────────
+const SAVE_KEY = 'breakout_v3';
+let save = { bestScore:0, coins:0, gamesPlayed:0, upgrades:{ballSpeed:0,paddleSize:0,multiball:0,fireball:0,shield:0,coinBoost:0} };
+try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if(s) save = {...save,...s,upgrades:{...save.upgrades,...s.upgrades}}; } catch(e){}
+function persist(){ try{ localStorage.setItem(SAVE_KEY,JSON.stringify(save)); }catch(e){} }
+
+// ── BG STARS ──────────────────────────────────────────
+(function(){
+  const c = document.getElementById('bg-stars');
+  c.width = window.innerWidth; c.height = window.innerHeight;
+  c.style.position='fixed'; c.style.inset='0'; c.style.pointerEvents='none';
+  const x = c.getContext('2d');
+  const stars = Array.from({length:120},()=>({ x:Math.random()*c.width, y:Math.random()*c.height, r:Math.random()*1.2+0.2, a:Math.random(), da:(Math.random()-0.5)*0.008 }));
+  function tick(){
+    x.clearRect(0,0,c.width,c.height);
+    stars.forEach(s=>{ s.a+=s.da; if(s.a<0||s.a>1) s.da=-s.da; x.globalAlpha=s.a*0.6; x.fillStyle='#fff'; x.beginPath(); x.arc(s.x,s.y,s.r,0,Math.PI*2); x.fill(); });
+    x.globalAlpha=1;
+    requestAnimationFrame(tick);
+  }
+  tick();
+  window.addEventListener('resize',()=>{ c.width=window.innerWidth; c.height=window.innerHeight; });
+})();
+
+// ── SCREENS ───────────────────────────────────────────
+const screens = { main:document.getElementById('main-screen'), upgrade:document.getElementById('upgrade-screen'), game:document.getElementById('game-screen') };
+function showScreen(n){ Object.values(screens).forEach(s=>s.classList.remove('active')); screens[n].classList.add('active'); }
+
+// ── UPGRADES ──────────────────────────────────────────
+const UPGRADES = [
+  {key:'ballSpeed', icon:'🎱', name:'공 속도 감소', desc:'공이 느려져 조준이 쉬워집니다 (-7%/레벨)', cost:[50,100,200], max:3},
+  {key:'paddleSize', icon:'🏓', name:'패들 크기 증가', desc:'패들이 넓어집니다 (+14px/레벨)', cost:[60,120,240], max:3},
+  {key:'multiball', icon:'🔮', name:'멀티볼', desc:'게임 시작 시 공 2개로 시작합니다', cost:[150,300], max:2},
+  {key:'fireball', icon:'🔥', name:'파이어볼', desc:'불공이 벽돌을 관통합니다', cost:[200,400], max:2},
+  {key:'shield', icon:'🛡️', name:'실드', desc:'목숨이 1개 추가됩니다 (+1/레벨)', cost:[120,250,400], max:3},
+  {key:'coinBoost', icon:'🪙', name:'코인 부스트', desc:'코인 획득량이 증가합니다 (+25%/레벨)', cost:[80,160,320], max:3},
+];
+
+function renderUpgrades(){
+  document.getElementById('upg-coins').textContent = save.coins;
+  const grid = document.getElementById('upgrade-grid');
+  grid.innerHTML = '';
+  UPGRADES.forEach(u=>{
+    const lv = save.upgrades[u.key]||0;
+    const maxed = lv>=u.max;
+    const cost = maxed ? 0 : u.cost[lv];
+    const canBuy = !maxed && save.coins>=cost;
+    const card = document.createElement('div');
+    card.className = 'upg-card' + (maxed?' maxed':'') + (!canBuy&&!maxed?' locked':'');
+    const dots = Array.from({length:u.max},(_,i)=>`<div class="upg-dot${i<lv?' on':''}"></div>`).join('');
+    const costHtml = maxed
+      ? `<div class="upg-cost maxed-txt">✓ 완료</div>`
+      : canBuy
+        ? `<div class="upg-cost">🪙 ${cost}</div>`
+        : `<div class="upg-cost cant">🔒 ${cost}</div>`;
+    card.innerHTML = `<div class="upg-icon">${u.icon}</div><div class="upg-name">${u.name}</div><div class="upg-desc">${u.desc}</div><div class="upg-dots">${dots}</div>${costHtml}`;
+    if(canBuy) card.onclick=()=>{ save.coins-=cost; save.upgrades[u.key]=(save.upgrades[u.key]||0)+1; persist(); renderUpgrades(); updateMainStats(); };
+    grid.appendChild(card);
+  });
+}
+
+function updateMainStats(){
+  document.getElementById('best-score').textContent = save.bestScore.toLocaleString();
+  document.getElementById('total-coins').textContent = save.coins;
+  document.getElementById('games-played').textContent = save.gamesPlayed;
+}
+
+// ── DIFFICULTY ────────────────────────────────────────
+const DIFFS = {
+  easy:    { speed:4.0, padW:92, rows:4, dropInterval:500, label:'EASY' },
+  normal:  { speed:5.2, padW:76, rows:5, dropInterval:330, label:'NORMAL' },
+  hard:    { speed:6.5, padW:60, rows:6, dropInterval:220, label:'HARD' },
+  extreme: { speed:8.0, padW:48, rows:7, dropInterval:140, label:'EXTREME' },
+};
+
+let selDiff = 'easy';
+document.querySelectorAll('.diff-btn').forEach(b=>{
+  b.onclick=()=>{ selDiff=b.dataset.diff; document.querySelectorAll('.diff-btn').forEach(x=>x.classList.remove('sel')); b.classList.add('sel'); };
+});
+
+// ── GAME ──────────────────────────────────────────────
+const canvas = document.getElementById('game-canvas');
+const ctx = canvas.getContext('2d');
+const CW = canvas.width, CH = canvas.height;
+
+const BRICK_COLS = 9;
+const BW = Math.floor((CW - 20) / BRICK_COLS) - 4;
+const BH = 16, BPX = 4, BPY = 4, BOX = 10;
+const COLORS = ['#ef4444','#f97316','#f59e0b','#22c55e','#06b6d4','#3b82f6','#8b5cf6','#ec4899'];
+
+let G = null;
+
+function makeBall(x,y,angle,fire){
+  const a = angle ?? (-Math.PI/2 + (Math.random()-0.5)*0.5);
+  return { x, y, vx: Math.cos(a)*G.speed, vy: Math.sin(a)*G.speed, r:7, fire, trail:[] };
+}
+
+function makeBrickRow(row, rowOffset=0, pushY=0){
+  const col = COLORS[(row+rowOffset) % COLORS.length];
+  const isHard = G && (G.diff==='hard'&&row<2 || G.diff==='extreme'&&row<4);
+  const hp = isHard ? 2 : 1;
+  const bricks = [];
+  for(let c=0;c<BRICK_COLS;c++){
+    bricks.push({ x: BOX+c*(BW+BPX), y: 28+row*(BH+BPY)+pushY, w:BW, h:BH, hp, maxHp:hp, color:col, alive:true });
+  }
+  return bricks;
+}
+
+function buildLivesHUD(){
+  const el = document.getElementById('lives-disp');
+  el.innerHTML = '';
+  const max = 3 + (save.upgrades.shield||0);
+  for(let i=0;i<max;i++){
+    const d = document.createElement('div');
+    d.className = 'life-dot' + (i>=G.lives?' empty':'');
+    el.appendChild(d);
+  }
+}
+
+function initGame(diff, infinite){
+  const cfg = DIFFS[diff];
+  const upg = save.upgrades;
+  const speedMult = 1 - (upg.ballSpeed||0)*0.07;
+  const speed = cfg.speed * speedMult;
+  const padW = cfg.padW + (upg.paddleSize||0)*14;
+  const lives = 3 + (upg.shield||0);
+  const fire = (upg.fireball||0) > 0;
+  const coinBoost = 1 + (upg.coinBoost||0)*0.25;
+  const padY = CH - 32;
+
+  G = { diff, infinite, speed, padW, padY, lives, fire,
+    padX: CW/2 - padW/2, mx: CW/2,
+    bricks: [], particles: [],
+    score: 0, coins: 0, coinBoost,
+    state: 'waiting', paused: false,
+    infTimer: 0, infInterval: cfg.dropInterval, infRowBase: 0,
+    balls: [],
+  };
+
+  const rowCount = cfg.rows + (infinite?2:0);
+  for(let r=0;r<rowCount;r++) G.bricks.push(...makeBrickRow(r));
+  G.infRowBase = rowCount;
+
+  G.balls.push(makeBall(CW/2, padY-12, null, fire));
+  if((upg.multiball||0) >= 1) G.balls.push(makeBall(CW/2, padY-12, -Math.PI/2+0.4, fire));
+
+  document.getElementById('mode-disp').textContent = (infinite?'∞ ':'')+cfg.label;
+  document.getElementById('score-disp').textContent = '0';
+  document.getElementById('overlay').style.display = 'none';
+  buildLivesHUD();
+}
+
+function spawnParticles(x,y,color,n=8){
+  for(let i=0;i<n;i++){
+    const a=Math.random()*Math.PI*2, s=1.5+Math.random()*3;
+    G.particles.push({ x, y, vx:Math.cos(a)*s, vy:Math.sin(a)*s-1, life:1, color });
+  }
+}
+
+function update(){
+  if(!G||G.paused||G.state==='over'||G.state==='won') return;
+  G.padX = Math.min(Math.max(G.mx - G.padW/2, 0), CW - G.padW);
+  if(G.state==='waiting') return;
+
+  // infinite: drop bricks
+  if(G.infinite){
+    G.infTimer++;
+    if(G.infTimer >= G.infInterval){
+      G.infTimer = 0;
+      const step = BH+BPY;
+      G.bricks.forEach(b=>{ if(b.alive) b.y+=step; });
+      G.bricks.push(...makeBrickRow(0, G.infRowBase++, 0).map(b=>({...b,y:28})));
+      G.bricks = G.bricks.filter(b=>b.alive&&b.y<CH-50);
+    }
+  }
+
+  // particles
+  G.particles.forEach(p=>{ p.x+=p.vx; p.y+=p.vy; p.vy+=0.12; p.life-=0.035; });
+  G.particles = G.particles.filter(p=>p.life>0);
+
+  // balls
+  G.balls = G.balls.filter(ball=>{
+    ball.trail.push({x:ball.x,y:ball.y});
+    if(ball.trail.length>8) ball.trail.shift();
+    ball.x+=ball.vx; ball.y+=ball.vy;
+
+    if(ball.x-ball.r<0){ ball.x=ball.r; ball.vx=Math.abs(ball.vx); }
+    if(ball.x+ball.r>CW){ ball.x=CW-ball.r; ball.vx=-Math.abs(ball.vx); }
+    if(ball.y-ball.r<0){ ball.y=ball.r; ball.vy=Math.abs(ball.vy); }
+    if(ball.y>CH+30){ spawnParticles(ball.x,CH-10,'#ef4444',10); return false; }
+
+    // paddle collision
+    const px=G.padX, py=G.padY, pw=G.padW, ph=12;
+    if(ball.vy>0 && ball.y+ball.r>py && ball.y-ball.r<py+ph && ball.x>px-4 && ball.x<px+pw+4){
+      ball.y=py-ball.r;
+      const rel=(ball.x-(px+pw/2))/(pw/2);
+      const angle=rel*(Math.PI*0.38)-Math.PI/2;
+      const spd=Math.sqrt(ball.vx*ball.vx+ball.vy*ball.vy);
+      ball.vx=Math.cos(angle)*spd; ball.vy=Math.sin(angle)*spd;
+      spawnParticles(ball.x, py, '#00d4ff', 4);
+    }
+
+    // brick collisions
+    G.bricks.forEach(b=>{
+      if(!b.alive) return;
+      if(ball.x+ball.r<b.x||ball.x-ball.r>b.x+b.w||ball.y+ball.r<b.y||ball.y-ball.r>b.y+b.h) return;
+      b.hp--;
+      if(b.hp<=0){
+        b.alive=false;
+        spawnParticles(b.x+b.w/2, b.y+b.h/2, b.color, 9);
+        G.score+=10;
+        if(Math.random()<0.35) G.coins+=Math.round(G.coinBoost);
+        document.getElementById('score-disp').textContent = G.score;
+      } else {
+        // crack flash — darken
+        const orig=b.color; b.color='#666';
+        setTimeout(()=>b.color=orig,60);
+      }
+      if(!ball.fire){
+        const ol=ball.x+ball.r-b.x, or2=b.x+b.w-(ball.x-ball.r);
+        const ot=ball.y+ball.r-b.y, ob=b.y+b.h-(ball.y-ball.r);
+        if(Math.min(ol,or2)<Math.min(ot,ob)) ball.vx=-ball.vx;
+        else ball.vy=-ball.vy;
+      }
+    });
+    return true;
+  });
+
+  if(G.balls.length===0){
+    G.lives--;
+    buildLivesHUD();
+    if(G.lives<=0){ endGame(false); return; }
+    G.balls.push(makeBall(G.padX+G.padW/2, G.padY-12, null, G.fire));
+    G.state='waiting';
+  }
+
+  if(!G.infinite && G.bricks.every(b=>!b.alive)){ endGame(true); return; }
+  if(G.infinite && G.bricks.some(b=>b.alive&&b.y+b.h>CH-45)){ endGame(false); return; }
+}
+
+function endGame(won){
+  G.state = won?'won':'over';
+  save.gamesPlayed++;
+  const earned = Math.round(G.coins);
+  save.coins += earned;
+  if(G.score>save.bestScore) save.bestScore=G.score;
+  persist(); updateMainStats();
+  document.getElementById('ov-title').className = 'ov-title '+(won?'win':'lose');
+  document.getElementById('ov-title').textContent = won?'CLEAR! 🎉':'GAME OVER';
+  document.getElementById('ov-score').textContent = G.score.toLocaleString();
+  document.getElementById('ov-sub').textContent = `+${earned} 코인 획득${G.score>save.bestScore&&G.score>0?' — 🏆 최고 기록!':''}`;
+  document.getElementById('overlay').style.display = 'flex';
+}
+
+// ── DRAW ──────────────────────────────────────────────
+function draw(){
+  ctx.clearRect(0,0,CW,CH);
+
+  // bg
+  ctx.fillStyle='#0a0a0f';
+  ctx.fillRect(0,0,CW,CH);
+
+  // subtle grid
+  ctx.strokeStyle='rgba(255,255,255,0.025)';
+  ctx.lineWidth=0.5;
+  for(let x=0;x<CW;x+=40){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,CH); ctx.stroke(); }
+  for(let y=0;y<CH;y+=40){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(CW,y); ctx.stroke(); }
+
+  if(!G) return;
+
+  // bricks
+  G.bricks.forEach(b=>{
+    if(!b.alive) return;
+    const alpha = b.hp<b.maxHp ? 0.5 : 1;
+    ctx.globalAlpha=alpha;
+    ctx.fillStyle=b.color;
+    ctx.beginPath(); ctx.roundRect(b.x,b.y,b.w,b.h,3); ctx.fill();
+    // shine
+    ctx.globalAlpha=alpha*0.25;
+    ctx.fillStyle='#fff';
+    ctx.beginPath(); ctx.roundRect(b.x+2,b.y+2,b.w-4,4,2); ctx.fill();
+    // border
+    ctx.globalAlpha=alpha*0.4;
+    ctx.strokeStyle=b.color; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.roundRect(b.x,b.y,b.w,b.h,3); ctx.stroke();
+    ctx.globalAlpha=1;
+    if(b.maxHp>1&&b.hp===b.maxHp){
+      ctx.font='bold 9px sans-serif'; ctx.textAlign='center';
+      ctx.fillStyle='rgba(255,255,255,0.6)';
+      ctx.fillText('★',b.x+b.w/2,b.y+b.h/2+3);
+    }
+  });
+
+  // particles
+  G.particles.forEach(p=>{
+    ctx.globalAlpha=p.life*0.8;
+    ctx.fillStyle=p.color;
+    ctx.beginPath(); ctx.arc(p.x,p.y,3*p.life+1,0,Math.PI*2); ctx.fill();
+  });
+  ctx.globalAlpha=1;
+
+  // paddle
+  const pg = ctx.createLinearGradient(G.padX,G.padY,G.padX+G.padW,G.padY);
+  pg.addColorStop(0,'#00d4ff'); pg.addColorStop(1,'#7c3aed');
+  ctx.fillStyle=pg;
+  ctx.shadowBlur=12; ctx.shadowColor='rgba(0,212,255,0.6)';
+  ctx.beginPath(); ctx.roundRect(G.padX,G.padY,G.padW,12,6); ctx.fill();
+  ctx.shadowBlur=0;
+
+  // balls
+  G.balls.forEach(ball=>{
+    // trail
+    ball.trail.forEach((t,i)=>{
+      ctx.globalAlpha=(i/ball.trail.length)*0.2;
+      ctx.fillStyle = ball.fire?'#f59e0b':'#00d4ff';
+      ctx.beginPath(); ctx.arc(t.x,t.y,ball.r*(i/ball.trail.length)*0.7,0,Math.PI*2); ctx.fill();
+    });
+    ctx.globalAlpha=1;
+    // glow
+    ctx.shadowBlur=16; ctx.shadowColor=ball.fire?'rgba(245,158,11,0.8)':'rgba(0,212,255,0.8)';
+    ctx.fillStyle=ball.fire?'#fbbf24':'#e0f7ff';
+    ctx.strokeStyle=ball.fire?'#f59e0b':'#00d4ff';
+    ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.arc(ball.x,ball.y,ball.r,0,Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.shadowBlur=0;
+  });
+  ctx.globalAlpha=1;
+
+  if(G.state==='waiting'){
+    ctx.fillStyle='rgba(0,212,255,0.7)';
+    ctx.font='13px Orbitron, monospace';
+    ctx.textAlign='center';
+    ctx.fillText('CLICK OR SPACE TO LAUNCH',CW/2,CH-10);
+  }
+
+  if(G.paused){
+    ctx.fillStyle='rgba(10,10,15,0.75)'; ctx.fillRect(0,0,CW,CH);
+    ctx.fillStyle='#00d4ff';
+    ctx.shadowBlur=20; ctx.shadowColor='rgba(0,212,255,0.5)';
+    ctx.font='900 28px Orbitron, monospace'; ctx.textAlign='center';
+    ctx.fillText('PAUSED',CW/2,CH/2);
+    ctx.shadowBlur=0;
+    ctx.font='12px Orbitron, monospace'; ctx.fillStyle='rgba(240,240,255,0.4)';
+    ctx.fillText('P 키를 눌러 계속',CW/2,CH/2+28);
+  }
+}
+
+function loop(){ update(); draw(); requestAnimationFrame(loop); }
+loop();
+
+// ── INPUT ─────────────────────────────────────────────
+canvas.addEventListener('mousemove',e=>{
+  if(!G) return;
+  const r=canvas.getBoundingClientRect();
+  const scaleX=CW/r.width;
+  G.mx=(e.clientX-r.left)*scaleX;
+});
+canvas.addEventListener('touchmove',e=>{
+  if(!G) return;
+  e.preventDefault();
+  const r=canvas.getBoundingClientRect();
+  const scaleX=CW/r.width;
+  G.mx=(e.touches[0].clientX-r.left)*scaleX;
+},{passive:false});
+canvas.addEventListener('click',()=>{ if(G&&G.state==='waiting') G.state='playing'; });
+canvas.addEventListener('touchend',e=>{ e.preventDefault(); if(G&&G.state==='waiting') G.state='playing'; });
+window.addEventListener('keydown',e=>{
+  if(e.code==='Space'){ if(G&&G.state==='waiting'){ G.state='playing'; e.preventDefault(); } }
+  if(e.code==='KeyP'&&G&&G.state!=='over'&&G.state!=='won'){ G.paused=!G.paused; }
+});
+
+// ── BUTTONS ───────────────────────────────────────────
+document.getElementById('start-btn').onclick=()=>{ showScreen('game'); initGame(selDiff,false); };
+document.getElementById('infinite-btn').onclick=()=>{ showScreen('game'); initGame(selDiff,true); };
+document.getElementById('upgrade-btn').onclick=()=>{ showScreen('upgrade'); renderUpgrades(); };
+document.getElementById('upg-back').onclick=()=>{ showScreen('main'); updateMainStats(); };
+document.getElementById('howto-btn').onclick=()=>{
+  alert('🎮 조작 방법\n\n마우스 / 터치: 패들 이동\n클릭 / 스페이스바: 공 발사\nP 키: 일시정지\n\n⚡ 코인으로 업그레이드를 구매하세요!\n🔥 파이어볼은 벽돌을 관통합니다.\n♾️ 무한 모드는 위에서 벽돌이 계속 내려옵니다.');
+};
+document.getElementById('ov-retry').onclick=()=>{ initGame(G.diff,G.infinite); };
+document.getElementById('ov-home').onclick=()=>{ G=null; showScreen('main'); updateMainStats(); };
+
+updateMainStats();
+</script>
+</body>
+</html>
